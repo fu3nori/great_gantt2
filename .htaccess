@@ -1,0 +1,43 @@
+<IfModule mod_negotiation.c>
+    Options -MultiViews
+</IfModule>
+
+Options -Indexes
+
+<IfModule mod_dir.c>
+    DirectoryIndex disabled
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Preserve authentication headers for Laravel.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
+
+    # Keep /public out of browser-visible URLs.
+    RewriteCond %{THE_REQUEST} \s/+great-gantt/public(?:[/\s?]|$) [NC]
+    RewriteRule ^public(?:/(.*))?$ /great-gantt/$1 [R=302,L,NE]
+
+    # Stop rewritten public files from entering the front controller.
+    RewriteRule ^public/(?:build|storage)(?:/.*)?$ - [L]
+    RewriteRule ^public/(?:favicon\.ico|robots\.txt)$ - [L]
+
+    # Block application source and secrets from direct HTTP access.
+    RewriteRule ^(?:\.env(?:\..*)?|\.git(?:/|$)|artisan$|composer\.(?:json|lock)$|package(?:-lock)?\.json$|phpunit\.xml$) - [F,L,NC]
+    RewriteRule ^(?:app|bootstrap|config|database|resources|routes|tests|vendor)(?:/|$) - [F,L,NC]
+
+    # Expose only intended files from Laravel's public directory.
+    RewriteRule ^build/(.*)$ public/build/$1 [L]
+    RewriteRule ^storage/(.*)$ public/storage/$1 [L]
+    RewriteRule ^favicon\.ico$ public/favicon.ico [L]
+    RewriteRule ^robots\.txt$ public/robots.txt [L]
+
+    # Explicitly rewrite the empty path instead of invoking DirectoryIndex.
+    RewriteRule ^$ index.php [L,QSA]
+    RewriteRule ^index\.php$ - [L]
+    RewriteRule ^ index.php [L,QSA]
+</IfModule>
