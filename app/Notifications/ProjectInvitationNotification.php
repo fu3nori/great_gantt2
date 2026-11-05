@@ -25,11 +25,13 @@ class ProjectInvitationNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $position = $this->invitation->role === 'pm' ? 'PM' : 'メンバー';
+        $target = $this->invitation->project?->name ?? $this->invitation->organization?->name;
+        $subject = $this->invitation->project_id ? '【Great Gantt】プロジェクトへの招待' : '【Great Gantt】事業者への招待';
 
         return (new MailMessage)
-            ->subject('【Great Gantt】プロジェクトへの招待')
+            ->subject($subject)
             ->greeting(($this->invitation->name ?: 'ご担当者').' 様')
-            ->line(($this->invitation->inviter?->name ?: 'プロジェクト管理者').'さんから「'.$this->invitation->project?->name.'」へ招待されました。')
+            ->line(($this->invitation->inviter?->name ?: 'プロジェクト管理者').'さんから「'.$target.'」へ招待されました。')
             ->line('ポジション: '.$position)
             ->action('招待内容を確認して参加する', route('invitations.show', $this->token))
             ->line('有効期限: '.$this->invitation->expires_at->format('Y/m/d H:i'))

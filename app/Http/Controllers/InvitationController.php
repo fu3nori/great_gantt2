@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Organization;
 use App\Models\OrganizationMember;
 use App\Models\Project;
 use App\Models\ProjectInvitation;
@@ -21,15 +22,7 @@ class InvitationController extends Controller
     public function store(Request $request, Project $project)
     {
         $this->authorize($request->input('role') === 'pm' ? 'invitePm' : 'inviteMember', $project);
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:254'],
-            'role' => ['required', 'in:pm,member'],
-        ], [], [
-            'name' => '氏名',
-            'email' => 'メールアドレス',
-            'role' => 'ポジション',
-        ]);
+        $data = $this->validateInvitation($request);
         $email = Str::lower(trim($data['email']));
 
         $alreadyMember = $project->members()
@@ -50,14 +43,60 @@ class InvitationController extends Controller
             throw ValidationException::withMessages(['email' => 'このメールアドレスには有効な招待を送信済みです。必要な場合は招待を再送してください。']);
         }
 
-        $token = Str::random(64);
-        $invitation = ProjectInvitation::create([
-            'organization_id' => $project->organization_id, 'project_id' => $project->id, 'invited_by' => $request->user()->id,
-            'email' => $email, 'name' => trim($data['name']), 'role' => $data['role'], 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(7),
-        ]);
-        Notification::route('mail', $invitation->email)->notify(new ProjectInvitationNotification($invitation, $token));
+        $invitation = $this->createAndSend($request, $project->organization_id, $project->id, $email, $data);
 
         return back()->with('success', $invitation->name.'さんへの招待メール送信を受け付けました。');
+    }
+
+    /**
+     * プロジェクト未指定で事業者へユーザーを招待する。
+     * 事業者アカウント作成直後（プロジェクトが1件もない状態）でも利用できる。
+     */
+    public function storeForOrganization(Request $request, Organization $organization)
+    {
+        $this->authorize($request->input('role') === 'pm' ? 'invitePm' : 'inviteMember', $organization);
+        $data = $this->validateInvitation($request);
+        $email = Str::lower(trim($data['email']));
+
+        $alreadyMember = $organization->members()
+            ->where('status', 'active')
+            ->whereHas('user', fn ($query) => $query->whereRaw('LOWER(email) = ?', [$email]))
+            ->exists();
+        if ($alreadyMember) {
+            throw ValidationException::withMessages(['email' => 'このメールアドレスのユーザーは既に事業者へ参加しています。']);
+        }
+
+        $pendingInvitation = $organization->invitations()
+            ->whereNull('project_id')
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->whereNull('accepted_at')
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->exists();
+        if ($pendingInvitation) {
+            throw ValidationException::withMessages(['email' => 'このメールアドレスには有効な招待を送信済みです。必要な場合は招待を再送してください。']);
+        }
+
+        $invitation = $this->createAndSend($request, $organization->id, null, $email, $data);
+
+        return back()->with('success', $invitation->name.'さんへの招待メール送信を受け付けました。');
+    }
+
+    public function revokeForOrganization(Organization $organization, ProjectInvitation $invitation)
+    {
+        $this->authorizeOrganizationInvitation($organization, $invitation);
+        $invitation->update(['revoked_at' => now()]);
+
+        return back()->with('success', '招待を取り消しました。');
+    }
+
+    public function resendForOrganization(Organization $organization, ProjectInvitation $invitation)
+    {
+        $this->authorizeOrganizationInvitation($organization, $invitation);
+        abort_if($invitation->accepted_at, 409, '承認済みの招待です。');
+        $this->refreshTokenAndSend($invitation);
+
+        return back()->with('success', '招待を再送しました。');
     }
 
     public function show(string $token)
@@ -97,9 +136,7 @@ class InvitationController extends Controller
         abort_unless($invitation->project_id === $project->id, 404);
         $this->authorize($invitation->role === 'pm' ? 'invitePm' : 'inviteMember', $project);
         abort_if($invitation->accepted_at, 409, '承認済みの招待です。');
-        $token = Str::random(64);
-        $invitation->update(['token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(7), 'revoked_at' => null]);
-        Notification::route('mail', $invitation->email)->notify(new ProjectInvitationNotification($invitation, $token));
+        $this->refreshTokenAndSend($invitation);
 
         return back()->with('success', '招待を再送しました。');
     }
@@ -141,11 +178,51 @@ class InvitationController extends Controller
             }
             $invitation->update(['accepted_at' => now()]);
         });
-        if (! Auth::check()) {
+        if (! $request->user()?->is($user)) {
+            // 新規アカウント作成時は、別アカウントでログイン中でも招待されたユーザーとしてログインし直す。
             Auth::login($user);
+            $request->session()->regenerate();
         }
 
         return redirect()->route('home')->with('success', '招待を承認しました。');
+    }
+
+    private function validateInvitation(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:254'],
+            'role' => ['required', 'in:pm,member'],
+        ], [], [
+            'name' => '氏名',
+            'email' => 'メールアドレス',
+            'role' => 'ポジション',
+        ]);
+    }
+
+    private function createAndSend(Request $request, int $organizationId, ?int $projectId, string $email, array $data): ProjectInvitation
+    {
+        $token = Str::random(64);
+        $invitation = ProjectInvitation::create([
+            'organization_id' => $organizationId, 'project_id' => $projectId, 'invited_by' => $request->user()->id,
+            'email' => $email, 'name' => trim($data['name']), 'role' => $data['role'], 'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(7),
+        ]);
+        Notification::route('mail', $invitation->email)->notify(new ProjectInvitationNotification($invitation, $token));
+
+        return $invitation;
+    }
+
+    private function refreshTokenAndSend(ProjectInvitation $invitation): void
+    {
+        $token = Str::random(64);
+        $invitation->update(['token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(7), 'revoked_at' => null]);
+        Notification::route('mail', $invitation->email)->notify(new ProjectInvitationNotification($invitation, $token));
+    }
+
+    private function authorizeOrganizationInvitation(Organization $organization, ProjectInvitation $invitation): void
+    {
+        abort_unless($invitation->organization_id === $organization->id && $invitation->project_id === null, 404);
+        $this->authorize($invitation->role === 'pm' ? 'invitePm' : 'inviteMember', $organization);
     }
 
     private function find(string $token): ProjectInvitation

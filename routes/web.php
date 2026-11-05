@@ -39,6 +39,9 @@ Route::middleware(EnsureSystemIsInitialized::class)->group(function () {
         Route::post('/projects/{project}/invitations', [InvitationController::class, 'store'])->name('projects.invitations.store')->middleware('throttle:10,1');
         Route::patch('/projects/{project}/invitations/{invitation}/resend', [InvitationController::class, 'resend'])->name('projects.invitations.resend')->middleware('throttle:10,1');
         Route::delete('/projects/{project}/invitations/{invitation}', [InvitationController::class, 'revoke'])->name('projects.invitations.revoke');
+        Route::post('/organizations/{organization}/invitations', [InvitationController::class, 'storeForOrganization'])->name('organizations.invitations.store')->middleware('throttle:10,1');
+        Route::patch('/organizations/{organization}/invitations/{invitation}/resend', [InvitationController::class, 'resendForOrganization'])->name('organizations.invitations.resend')->middleware('throttle:10,1');
+        Route::delete('/organizations/{organization}/invitations/{invitation}', [InvitationController::class, 'revokeForOrganization'])->name('organizations.invitations.revoke');
         Route::post('/projects/{project}/tasks', [TaskController::class, 'store'])->name('tasks.store');
         Route::get('/projects/{project}/tasks/{task}', [TaskController::class, 'show'])->name('tasks.show');
         Route::patch('/projects/{project}/tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');

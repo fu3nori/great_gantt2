@@ -23,6 +23,21 @@ class HomeController extends Controller
             $query->where(fn ($q) => $q->whereIn('organization_id', $ownedOrganizations)->orWhereIn('id', $projectIds));
         }
 
-        return view('home', ['projects' => $query->get()]);
+        // プロジェクトが無くても事業者単位でユーザーを招待できるよう、招待可能な事業者を渡す。
+        $inviteOrganization = $user->organizationMemberships()
+            ->where('status', 'active')
+            ->whereIn('role', ['owner', 'pm'])
+            ->with('organization')
+            ->orderByRaw("CASE WHEN role = 'owner' THEN 0 ELSE 1 END")
+            ->first()?->organization;
+        $organizationInvitations = $inviteOrganization
+            ? $inviteOrganization->invitations()->whereNull('project_id')->whereNull('accepted_at')->latest()->get()
+            : collect();
+
+        return view('home', [
+            'projects' => $query->get(),
+            'inviteOrganization' => $inviteOrganization,
+            'organizationInvitations' => $organizationInvitations,
+        ]);
     }
 }
