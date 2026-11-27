@@ -9,6 +9,7 @@ use App\Http\Controllers\OrganizationDashboardController;
 use App\Http\Controllers\OrganizationSelectionController;
 use App\Http\Controllers\OwnerRegistrationController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectMemberController;
 use App\Http\Controllers\TaskCommentController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WbsController;
@@ -46,6 +47,7 @@ Route::middleware(EnsureSystemIsInitialized::class)->group(function () {
             Route::post('/projects/{project}/invitations', [InvitationController::class, 'store'])->name('projects.invitations.store')->middleware('throttle:10,1');
             Route::patch('/projects/{project}/invitations/{invitation}/resend', [InvitationController::class, 'resend'])->name('projects.invitations.resend')->middleware('throttle:10,1');
             Route::delete('/projects/{project}/invitations/{invitation}', [InvitationController::class, 'revoke'])->name('projects.invitations.revoke');
+            Route::delete('/projects/{project}/members/{member}', [ProjectMemberController::class, 'destroy'])->name('projects.members.destroy');
             Route::get('/organizations/{organization}/dashboard', [OrganizationDashboardController::class, 'show'])->name('organizations.dashboard');
             Route::delete('/organizations/{organization}/members/{member}', [OrganizationDashboardController::class, 'destroyMember'])->name('organizations.members.destroy');
             Route::post('/organizations/{organization}/invitations', [InvitationController::class, 'storeForOrganization'])->name('organizations.invitations.store')->middleware('throttle:10,1');

@@ -41,7 +41,7 @@
                     <div class="col-md-6">
                         <label class="form-label">担当者</label>
                         <select class="form-select" name="assignee_id">
-                            <option value="">未割当</option>
+                            <option value="">未定</option>
                             @foreach($project->members as $member)
                                 <option value="{{ $member->user_id }}" @selected($task->assignee_id === $member->user_id)>{{ $member->user->name }}</option>
                             @endforeach
@@ -101,7 +101,7 @@
             <hr>
             <dl>
                 <dt>プロジェクト</dt><dd><a href="{{ route('projects.show', $project) }}">{{ $project->name }}</a></dd>
-                <dt>担当者</dt><dd>{{ $task->assignee?->name ?? '未割当' }}</dd>
+                <dt>担当者</dt><dd>{{ $task->assignee?->name ?? '未定' }}</dd>
                 <dt>期間</dt><dd>{{ $task->start_date->format('Y/m/d') }} — {{ $task->end_date->format('Y/m/d') }}</dd>
                 <dt>更新</dt><dd>{{ $task->updated_at->diffForHumans() }}</dd>
             </dl>
