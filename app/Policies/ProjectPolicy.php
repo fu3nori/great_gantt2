@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Project;
 use App\Models\User;
+use App\Services\CurrentOrganization;
 
 class ProjectPolicy
 {
@@ -14,7 +15,8 @@ class ProjectPolicy
 
     public function create(User $user): bool
     {
-        return $user->organizationMemberships()->where('status', 'active')->whereIn('role', ['owner', 'pm'])->exists();
+        // 選択中の事業者で owner / pm の場合のみ作成できる。
+        return in_array(app(CurrentOrganization::class)->role($user), ['owner', 'pm'], true);
     }
 
     public function update(User $user, Project $project): bool

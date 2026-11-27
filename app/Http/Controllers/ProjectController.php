@@ -8,6 +8,7 @@ use App\Http\Requests\ProjectRequest;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Services\AuditLogger;
+use App\Services\CurrentOrganization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +17,7 @@ class ProjectController extends Controller
     public function create(Request $request)
     {
         $this->authorize('create', Project::class);
-        $organization = $request->user()->organizationMemberships()->where('status', 'active')->with('organization')->firstOrFail()->organization;
+        $organization = $this->targetOrganization($request);
 
         return view('projects.create', ['organization' => $organization, 'pmCandidates' => $this->pmCandidates($organization), 'project' => new Project]);
     }
@@ -24,7 +25,7 @@ class ProjectController extends Controller
     public function store(ProjectRequest $request, CreateProjectAction $action)
     {
         $this->authorize('create', Project::class);
-        $organization = $request->user()->organizationMemberships()->where('status', 'active')->with('organization')->firstOrFail()->organization;
+        $organization = $this->targetOrganization($request);
         $project = $action->execute($organization, $request->user(), $request->validated());
 
         return redirect()->route('projects.show', $project)->with('success', 'プロジェクトを作成しました。');
@@ -74,6 +75,18 @@ class ProjectController extends Controller
         ProjectUpdated::dispatch($project, 'deleted');
 
         return redirect()->route('home')->with('success', 'プロジェクトを削除しました。');
+    }
+
+    /**
+     * プロジェクトを作成する事業者。選択中の事業者を使い、システム管理者で未選択の場合は最初の所属先。
+     */
+    private function targetOrganization(Request $request): Organization
+    {
+        $organization = app(CurrentOrganization::class)->organization($request->user())
+            ?? $request->user()->organizationMemberships()->where('status', 'active')->with('organization')->first()?->organization;
+        abort_unless($organization, 404, '所属事業者がありません。');
+
+        return $organization;
     }
 
     private function pmCandidates(Organization $organization)

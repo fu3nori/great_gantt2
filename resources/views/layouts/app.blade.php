@@ -17,13 +17,21 @@
         <div class="collapse navbar-collapse" id="appNav">
             <ul class="navbar-nav me-auto ms-lg-4 gap-lg-1">
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}"><i class="bi bi-grid-1x2 me-1"></i> HOME</a></li>
+                @php($navCurrent = app(App\Services\CurrentOrganization::class))
+                @php($navMembership = $navCurrent->membership())
+                @php($navOrganizationCount = $navCurrent->selectableMemberships(auth()->user())->count())
+                @if($navMembership?->role === 'owner')<li class="nav-item"><a class="nav-link {{ request()->routeIs('organizations.dashboard') ? 'active' : '' }}" href="{{ route('organizations.dashboard', $navMembership->organization_id) }}"><i class="bi bi-speedometer2 me-1"></i> ダッシュボード</a></li>@endif
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('wbs') ? 'active' : '' }}" href="{{ route('wbs') }}"><i class="bi bi-bar-chart-steps me-1"></i> WBS</a></li>
                 @can('create', App\Models\Project::class)<li class="nav-item"><a class="nav-link" href="{{ route('projects.create') }}"><i class="bi bi-plus-circle me-1"></i> プロジェクト作成</a></li>@endcan
                 @if(auth()->user()->is_system_admin)<li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.*') ? 'active' : '' }}" href="{{ route('admin.index') }}"><i class="bi bi-shield-check me-1"></i> 管理</a></li>@endif
             </ul>
+            @if($navMembership)<span class="navbar-text small me-3" data-current-organization><i class="bi bi-building me-1"></i>{{ $navMembership->organization->name }}</span>@endif
             <div class="dropdown">
                 <button class="btn btn-sm user-menu dropdown-toggle" data-bs-toggle="dropdown"><span class="avatar">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>{{ auth()->user()->name }}</button>
-                <div class="dropdown-menu dropdown-menu-end"><form method="post" action="{{ route('logout') }}">@csrf<button class="dropdown-item"><i class="bi bi-box-arrow-right me-2"></i>ログアウト</button></form></div>
+                <div class="dropdown-menu dropdown-menu-end">
+                    @if($navOrganizationCount > 1)<a class="dropdown-item" href="{{ route('organizations.select') }}"><i class="bi bi-arrow-left-right me-2"></i>事業者を切り替え</a>@endif
+                    <form method="post" action="{{ route('logout') }}">@csrf<button class="dropdown-item"><i class="bi bi-box-arrow-right me-2"></i>ログアウト</button></form>
+                </div>
             </div>
         </div>
     </div>

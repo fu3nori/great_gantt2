@@ -13,16 +13,27 @@ export function bindDateControls() {
     document.querySelectorAll('.wbs-assignee').forEach(select => select.addEventListener('change', async event => { event.stopPropagation(); const row = select.closest('.task-row'); try { await patchTask(row,{assignee_id:select.value || null}); window.showToast('担当者を保存しました。','success'); } catch(error) { window.showToast(error.message,'danger'); } }));
     const shell = document.getElementById('wbsShell');
     const dayWidth = () => Number.parseFloat(getComputedStyle(shell).getPropertyValue('--wbs-day-width')) || 34;
-    const infoWidth = () => Number.parseFloat(getComputedStyle(shell).getPropertyValue('--wbs-info-width')) || 520;
     const scrollByDay = direction => shell.scrollTo({left: Math.max(0, shell.scrollLeft + (direction * dayWidth())), behavior:'auto'});
     document.getElementById('scrollPrevDay')?.addEventListener('click', () => scrollByDay(-1));
     document.getElementById('scrollNextDay')?.addEventListener('click', () => scrollByDay(1));
-    document.getElementById('scrollToday')?.addEventListener('click', () => {
-        const today = document.querySelector('.date-header .date-cell.is-today');
-        if (!today) return;
-        const dates = [...document.querySelectorAll('.date-header .date-cell')];
-        const index = dates.indexOf(today);
-        const visibleTimelineWidth = Math.max(dayWidth(), shell.clientWidth - infoWidth());
-        shell.scrollTo({left: Math.max(0, (index * dayWidth()) - (visibleTimelineWidth / 2) + (dayWidth() / 2)), behavior:'smooth'});
-    });
+    document.getElementById('scrollToday')?.addEventListener('click', () => scrollToToday('smooth'));
+}
+
+/**
+ * サーバーが決めた「今日」（#wbsShell の data-today）の列が表示領域の中央に来るようスクロールする。
+ * WBS表示時に自動で呼ばれ、「今日へ」ボタンからも使う。
+ */
+export function scrollToToday(behavior = 'auto') {
+    const shell = document.getElementById('wbsShell');
+    if (!shell) return false;
+    const today = shell.dataset.today;
+    const cell = (today && shell.querySelector(`.date-header .date-cell[data-date="${today}"]`)) || shell.querySelector('.date-header .date-cell.is-today');
+    if (!cell) return false;
+    const style = getComputedStyle(shell);
+    const dayWidth = Number.parseFloat(style.getPropertyValue('--wbs-day-width')) || 34;
+    const infoWidth = Number.parseFloat(style.getPropertyValue('--wbs-info-width')) || 520;
+    const index = [...shell.querySelectorAll('.date-header .date-cell')].indexOf(cell);
+    const visibleTimelineWidth = Math.max(dayWidth, shell.clientWidth - infoWidth);
+    shell.scrollTo({left: Math.max(0, (index * dayWidth) - (visibleTimelineWidth / 2) + (dayWidth / 2)), behavior});
+    return true;
 }

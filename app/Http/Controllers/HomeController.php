@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Services\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -13,23 +14,15 @@ class HomeController extends Controller
         return redirect()->route($request->user() ? 'home' : 'login');
     }
 
-    public function __invoke(Request $request)
+    public function __invoke(Request $request, CurrentOrganization $current)
     {
         $user = $request->user();
-        $query = Project::query()->with(['members.user', 'tasks'])->latest();
-        if (! $user->is_system_admin) {
-            $ownedOrganizations = $user->organizationMemberships()->where('role', 'owner')->where('status', 'active')->pluck('organization_id');
-            $projectIds = $user->projectMemberships()->where('status', 'active')->pluck('project_id');
-            $query->where(fn ($q) => $q->whereIn('organization_id', $ownedOrganizations)->orWhereIn('id', $projectIds));
-        }
+        // 選択中の事業者のプロジェクトだけを表示する。
+        $query = $current->scopeVisibleProjects(Project::query()->with(['members.user', 'tasks'])->latest(), $user);
 
-        // プロジェクトが無くても事業者単位でユーザーを招待できるよう、招待可能な事業者を渡す。
-        $inviteOrganization = $user->organizationMemberships()
-            ->where('status', 'active')
-            ->whereIn('role', ['owner', 'pm'])
-            ->with('organization')
-            ->orderByRaw("CASE WHEN role = 'owner' THEN 0 ELSE 1 END")
-            ->first()?->organization;
+        // プロジェクトが無くても事業者単位でユーザーを招待できるよう、選択中の事業者を渡す（owner / pm のみ）。
+        $membership = $current->membership($user);
+        $inviteOrganization = $membership && in_array($membership->role, ['owner', 'pm'], true) ? $membership->organization : null;
         $organizationInvitations = $inviteOrganization
             ? $inviteOrganization->invitations()->whereNull('project_id')->whereNull('accepted_at')->latest()->get()
             : collect();

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\CurrentOrganization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,8 @@ class OwnerRegistrationController extends Controller
         });
         Auth::login($user);
         $request->session()->regenerate();
+        // 作成した事業者を操作対象にする。
+        $request->session()->put(CurrentOrganization::SESSION_KEY, $user->organizationMemberships()->value('organization_id'));
 
         return redirect()->route('home')->with('success', '事業者アカウントを作成しました。');
     }

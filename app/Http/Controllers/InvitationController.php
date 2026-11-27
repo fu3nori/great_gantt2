@@ -9,6 +9,7 @@ use App\Models\ProjectInvitation;
 use App\Models\ProjectMember;
 use App\Models\User;
 use App\Notifications\ProjectInvitationNotification;
+use App\Services\CurrentOrganization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -183,6 +184,8 @@ class InvitationController extends Controller
             Auth::login($user);
             $request->session()->regenerate();
         }
+        // 招待を承認した事業者を操作対象にする。
+        $request->session()->put(CurrentOrganization::SESSION_KEY, $invitation->organization_id);
 
         return redirect()->route('home')->with('success', '招待を承認しました。');
     }

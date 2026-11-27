@@ -24,6 +24,14 @@ class OrganizationPolicy
         return $this->hasRole($user, $organization, ['owner']);
     }
 
+    /**
+     * ダッシュボードの閲覧・ユーザー削除ができるのは代表者（owner）のみ。
+     */
+    public function manageMembers(User $user, Organization $organization): bool
+    {
+        return $this->hasRole($user, $organization, ['owner']);
+    }
+
     private function hasRole(User $user, Organization $organization, array $roles): bool
     {
         return $user->organizationMemberships()

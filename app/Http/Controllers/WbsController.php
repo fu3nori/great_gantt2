@@ -4,33 +4,38 @@ namespace App\Http\Controllers;
 
 use App\Enums\TaskStatus;
 use App\Models\Project;
+use App\Services\CurrentOrganization;
 use Illuminate\Http\Request;
 
 class WbsController extends Controller
 {
-    public function __invoke(Request $request)
+    /** 表示する最小の日数。 */
+    private const MIN_DAYS = 120;
+
+    public function __invoke(Request $request, CurrentOrganization $current)
     {
         $user = $request->user();
+        // 「今日」はクライアントの時計ではなくサーバーで決める。画面表示時にこの日付へ自動ジャンプする。
+        $today = now()->startOfDay();
+
         $query = Project::query()->with(['members.user', 'tasks' => fn ($q) => $q->with('assignee')->orderBy('sort_order')->orderBy('id')])->orderBy('name');
-        if (! $user->is_system_admin) {
-            $owned = $user->organizationMemberships()->where('role', 'owner')->where('status', 'active')->pluck('organization_id');
-            $ids = $user->projectMemberships()->where('status', 'active')->pluck('project_id');
-            $query->where(fn ($q) => $q->whereIn('organization_id', $owned)->orWhereIn('id', $ids));
-        }
-        $projects = $query->get();
+        $projects = $current->scopeVisibleProjects($query, $user)->get();
         $tasks = $projects->flatMap(fn (Project $project) => $project->tasks);
-        $starts = $projects->pluck('start_date')->merge($tasks->pluck('start_date'))->push(now()->startOfDay())->filter();
-        $ends = $projects->pluck('end_date')->merge($tasks->pluck('end_date'))->push(now()->startOfDay())->filter();
-        $min = $starts->sortBy(fn ($date) => $date->timestamp)->first()?->copy()->subDays(7) ?? now()->startOfMonth();
-        $max = $ends->sortByDesc(fn ($date) => $date->timestamp)->first()?->copy()->addDays(30) ?? now()->addMonths(4);
-        if ($max->diffInDays($min) < 119) {
-            $max = $min->copy()->addDays(119);
+
+        $starts = $projects->pluck('start_date')->merge($tasks->pluck('start_date'))->push($today)->filter();
+        $ends = $projects->pluck('end_date')->merge($tasks->pluck('end_date'))->push($today)->filter();
+        $min = $starts->sortBy(fn ($date) => $date->timestamp)->first()->copy()->startOfDay()->subDays(7);
+        $max = $ends->sortByDesc(fn ($date) => $date->timestamp)->first()->copy()->startOfDay()->addDays(30);
+        // Carbon 3 の diffInDays は符号付きのため、必ず「古い日付 → 新しい日付」の向きで比較する。
+        if ($min->diffInDays($max) < self::MIN_DAYS - 1) {
+            $max = $min->copy()->addDays(self::MIN_DAYS - 1);
         }
+
         $dates = collect();
         for ($date = $min->copy(); $date->lte($max); $date->addDay()) {
             $dates->push($date->copy());
         }
 
-        return view('wbs.index', compact('projects', 'dates') + ['statuses' => TaskStatus::cases()]);
+        return view('wbs.index', compact('projects', 'dates', 'today') + ['statuses' => TaskStatus::cases()]);
     }
 }
