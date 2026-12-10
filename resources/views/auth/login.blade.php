@@ -19,6 +19,7 @@
             <button class="btn btn-primary btn-lg w-100">ログイン <i class="bi bi-arrow-right ms-2"></i></button>
         </form>
         <div class="text-center mt-4 text-secondary">初めて利用しますか？ <a href="{{ route('owner.register') }}">事業者を登録</a></div>
+        <a href="{{ route('manual') }}" class="btn-flat-manual mt-3" data-manual-button><i class="bi bi-book"></i>マニュアル</a>
         <div class="demo-credentials mt-4"><i class="bi bi-lightning-charge"></i><span>デモ: <code>demo@example.com</code> / <code>password</code></span></div>
     </section>
 </div>

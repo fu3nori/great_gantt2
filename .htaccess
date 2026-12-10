@@ -23,7 +23,7 @@ Options -Indexes
     RewriteRule ^public(?:/(.*))?$ /great-gantt/$1 [R=302,L,NE]
 
     # Stop rewritten public files from entering the front controller.
-    RewriteRule ^public/(?:build|storage)(?:/.*)?$ - [L]
+    RewriteRule ^public/(?:build|storage|images)(?:/.*)?$ - [L]
     RewriteRule ^public/(?:favicon\.ico|robots\.txt)$ - [L]
 
     # Block application source and secrets from direct HTTP access.
@@ -33,6 +33,7 @@ Options -Indexes
     # Expose only intended files from Laravel's public directory.
     RewriteRule ^build/(.*)$ public/build/$1 [L]
     RewriteRule ^storage/(.*)$ public/storage/$1 [L]
+    RewriteRule ^images/(.*)$ public/images/$1 [L]
     RewriteRule ^favicon\.ico$ public/favicon.ico [L]
     RewriteRule ^robots\.txt$ public/robots.txt [L]
 

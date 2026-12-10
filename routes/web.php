@@ -22,6 +22,8 @@ Route::post('/setup/admin', [InitialAdminController::class, 'store'])->name('set
 Route::middleware(EnsureSystemIsInitialized::class)->group(function () {
     // 初期セットアップ判定後、既存HOMEルートへ接続する。Bladeはここから直接返さない。
     Route::get('/', [HomeController::class, 'redirectToHome'])->name('top');
+    // 操作マニュアル（ログイン不要）。
+    Route::view('/manual', 'manual')->name('manual');
 
     Route::middleware('guest')->group(function () {
         Route::get('/login', [AuthController::class, 'create'])->name('login');

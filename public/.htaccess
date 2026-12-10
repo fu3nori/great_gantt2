@@ -1,3 +1,9 @@
+# 親ディレクトリの .htaccess（本番用）で DirectoryIndex が無効化されているため、
+# XAMPP で /great_gantt/public/ に直接アクセスしたときも index.php を返す。
+<IfModule mod_dir.c>
+    DirectoryIndex index.php
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
