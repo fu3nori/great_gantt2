@@ -1,6 +1,6 @@
 # Great Gantt
 
-Laravel 12 / Blade / Bootstrap / Vanilla JavaScript / Reverb で構築した、リアルタイムWBS・ガントチャート／チケット管理アプリです。
+Laravel 12 / Blade / Bootstrap / PHP / JavaScript / Reverb で構築した、リアルタイムWBS・ガントチャート／チケット管理アプリです。
 
 ## ローカル起動
 
